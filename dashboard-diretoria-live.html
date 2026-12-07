@@ -53,6 +53,13 @@ header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;paddi
 .live.err .dot{background:#f87171;animation:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .btns{display:flex;gap:7px}
+.anos{display:inline-flex;gap:4px;margin-top:9px;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
+.anos button{appearance:none;border:none;background:none;color:rgba(255,255,255,.75);font-family:inherit;font-size:12px;font-weight:700;padding:5px 13px;border-radius:7px;cursor:pointer}
+.anos button:hover{color:#fff}
+.anos button[aria-pressed="true"]{background:#fff;color:var(--brand)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .anos button[aria-pressed="true"]{color:#0c1117}}
+:root[data-theme="dark"] .anos button[aria-pressed="true"]{color:#0c1117}
+tbody tr.subtot td{background:color-mix(in srgb,var(--brand-2) 12%,var(--surface))!important;font-weight:800;border-top:1px solid var(--line)}
 .hbtn{appearance:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600}
 .hbtn:hover{background:rgba(255,255,255,.22)}
 nav{display:flex;gap:2px;max-width:1180px;margin:11px auto 0;overflow-x:auto;scrollbar-width:none}
@@ -161,12 +168,14 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
     <div>
       <div class="hd-title">🌐 Balanço de Importações — Grupo Top Internacional</div>
       <div class="hd-sub">Controle Cambial · Visão Diretoria · <span id="periodo">carregando…</span></div>
+      <div class="anos" id="anos" role="group" aria-label="Ano"></div>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-start">
       <div class="hd-meta"><b class="tnum" id="hd-total">—</b><br><span id="hd-count">—</span><br><span class="live" id="live"><span class="dot"></span>AO VIVO</span></div>
       <div class="btns">
         <button class="hbtn" id="refresh" title="Atualizar agora">↻</button>
         <button class="hbtn" id="theme" title="Tema">◐</button>
+        <button class="hbtn" id="baixar" title="Baixar este relatório em HTML (abre direto no navegador)">⬇ HTML</button>
       </div>
     </div>
   </div>
@@ -185,6 +194,10 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
 </div>
 </div><!-- /#dash -->
 
+<script>
+// guarda a tela de senha original (para o download do HTML)
+const LOCK_HTML=(document.getElementById('lock')||{}).outerHTML||'';
+</script>
 <script>
 // ===== Gate de senha (hash SHA-256) =====
 const PW_HASH = "c086abbb4104f3224a39905df6b1813ae1cc9ed637435a408ed21de896ee3e5c";
@@ -237,6 +250,24 @@ const pc=v=>{ if(v==null)return 0; const n=parseFloat(String(v).replace(/[^\d.,-
 const num=v=>{ const n=parseFloat(v); return isNaN(n)?0:n; };
 
 let RAW=[]; // todas as invoices
+let anoSel='todos'; // 'todos' | '2026' | '2027' ...
+const dataRef=r=>r.vencimento||r.emissao_fatura||'';
+const anoDe=r=>(dataRef(r)||'').substring(0,4);
+function rowsFiltradas(){ return anoSel==='todos'?RAW:RAW.filter(r=>anoDe(r)===anoSel); }
+function montarAnos(){
+  const set=new Set(['2026','2027']); RAW.forEach(r=>{const a=anoDe(r); if(/^\d{4}$/.test(a))set.add(a);});
+  const anos=['todos',...[...set].sort()];
+  const el=document.getElementById('anos'); if(!el)return;
+  el.innerHTML=anos.map(a=>`<button data-a="${a}" aria-pressed="${a===anoSel}">${a==='todos'?'Todos os anos':a}</button>`).join('');
+}
+document.getElementById('anos').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  anoSel=b.dataset.a; try{sessionStorage.setItem('dash_ano',anoSel);}catch(_){}
+  reagregar(); window.scrollTo({top:0,behavior:'smooth'});
+});
+try{const a=sessionStorage.getItem('dash_ano'); if(a)anoSel=a;}catch(_){}
+function reagregar(){ if(!RAW.length&&!ULTIMO)return; ULTIMO=agregar(rowsFiltradas()); render(ULTIMO); }
+
 
 // ====== Carregar dados (paginado p/ passar do limite de 1000) ======
 async function carregar(){
@@ -315,6 +346,8 @@ function agregar(rows){
 // ====== Render ======
 function render(A){
   const nomeMes=ym=>{const[y,m]=ym.split('-');return MES_NOME[parseInt(m)-1]+'/'+y.substring(2);};
+  montarAnos();
+  const rotAno=anoSel==='todos'?'todos os anos':anoSel;
   // header
   document.getElementById('hd-total').textContent=BRL(A.totReais);
   document.getElementById('hd-count').textContent=`${A.total} invoices · ${A.forns} fornecedores`;
@@ -349,7 +382,7 @@ function render(A){
   app.innerHTML=`
   <!-- RESUMO -->
   <section id="resumo">
-    <div class="sec-h">Balanço Geral Consolidado · dados ao vivo</div>
+    <div class="sec-h">Balanço Geral Consolidado · ${rotAno} · dados ao vivo</div>
     <div class="tiles">
       ${moedasOrd.map(m=>{const M=MOEDA_META[m.m];const p=A.totReais>0?(m.vr/A.totReais*100):0;const tx=m.taxas.length?(m.taxas.reduce((a,b)=>a+b,0)/m.taxas.length):0;return`
       <div class="tile" style="--tc:var(${M.c})">
@@ -458,7 +491,7 @@ function render(A){
     </div>
     <div class="tbl-wrap" style="margin-top:16px">
       <table><thead><tr><th>Mês</th><th class="r">Inv.</th><th class="r">USD</th><th class="r">EUR</th><th class="r">CHF</th><th class="r">Total R$</th></tr></thead>
-      <tbody>${mesesOrd.map(ym=>{const m=A.mensal[ym];return`<tr><td><b>${nomeMes(ym)}</b></td><td class="r tnum">${m.qtd}</td><td class="r tnum mono" style="color:var(--usd)">${m.USD?FX(m.USD,'US$'):'—'}</td><td class="r tnum mono" style="color:var(--eur)">${m.EUR?FX(m.EUR,'€'):'—'}</td><td class="r tnum mono" style="color:var(--chf)">${m.CHF?FX(m.CHF,'Fr'):'—'}</td><td class="r tnum">${BRL(m.vr)}</td></tr>`;}).join('')}</tbody></table>
+      <tbody>${linhasMensais(mesesOrd,A.mensal,nomeMes)}</tbody></table>
     </div>
   </section>
 
@@ -511,6 +544,19 @@ function render(A){
   // timestamps
   const ts=new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
   ['ts-resumo','ts-foot'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=ts;});
+}
+
+
+// Linhas da tabela mensal, com subtotal por ano (separa 2026 de 2027)
+function linhasMensais(mesesOrd,mensal,nomeMes){
+  const linha=(ym)=>{const m=mensal[ym];return`<tr><td><b>${nomeMes(ym)}</b></td><td class="r tnum">${m.qtd}</td><td class="r tnum mono" style="color:var(--usd)">${m.USD?FX(m.USD,'US$'):'—'}</td><td class="r tnum mono" style="color:var(--eur)">${m.EUR?FX(m.EUR,'€'):'—'}</td><td class="r tnum mono" style="color:var(--chf)">${m.CHF?FX(m.CHF,'Fr'):'—'}</td><td class="r tnum">${BRL(m.vr)}</td></tr>`;};
+  const anos=[...new Set(mesesOrd.map(ym=>ym.substring(0,4)))];
+  if(anos.length<=1) return mesesOrd.map(linha).join('');
+  return anos.map(a=>{
+    const ms=mesesOrd.filter(ym=>ym.startsWith(a));
+    const t=ms.reduce((o,ym)=>{const m=mensal[ym];o.qtd+=m.qtd;o.vr+=m.vr;o.USD+=m.USD;o.EUR+=m.EUR;o.CHF+=m.CHF;return o;},{qtd:0,vr:0,USD:0,EUR:0,CHF:0});
+    return ms.map(linha).join('')+`<tr class="subtot"><td>Total ${a}</td><td class="r tnum">${t.qtd}</td><td class="r tnum mono" style="color:var(--usd)">${t.USD?FX(t.USD,'US$'):'—'}</td><td class="r tnum mono" style="color:var(--eur)">${t.EUR?FX(t.EUR,'€'):'—'}</td><td class="r tnum mono" style="color:var(--chf)">${t.CHF?FX(t.CHF,'Fr'):'—'}</td><td class="r tnum">${BRL(t.vr)}</td></tr>`;
+  }).join('');
 }
 
 function desenharDonut(condsOrd,tot){
@@ -604,8 +650,32 @@ function aplicarNav(){
 document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;abaAtual=b.dataset.s;aplicarNav();try{location.hash=abaAtual}catch(_){}window.scrollTo({top:0,behavior:'smooth'});});
 try{const h=location.hash.replace('#','');if(h)abaAtual=h;}catch(_){}
 
+// ====== Baixar HTML ======
+async function baixarHTML(){
+  let html='';
+  try{ if(/^https?:/.test(location.protocol)){ const r=await fetch(location.href.split('#')[0],{cache:'no-store'}); if(r.ok)html=await r.text(); } }catch(_){}
+  if(!html){ // reconstrói a página original (sem dados) quando o fetch não é possível
+    const c=document.documentElement.cloneNode(true);
+    c.removeAttribute('data-theme');
+    const q=x=>c.querySelector(x);
+    q('#app').innerHTML='<div class="skel"><span class="spin"></span>Conectando à base e carregando invoices em tempo real…</div>';
+    q('#anos').innerHTML='';
+    ['#hd-total','#hd-count','#periodo'].forEach(i=>{const e=q(i);if(e)e.textContent='—';});
+    const t=q('#tip-mensal'); if(t)t.remove();
+    const d=q('#dash'); if(d)d.classList.add('app-hidden');
+    if(!q('#lock')) q('body').insertAdjacentHTML('afterbegin',LOCK_HTML);
+    html='<!DOCTYPE html>\n'+c.outerHTML;
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+  a.download='balanco-importacoes-diretoria.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+document.getElementById('baixar').addEventListener('click',baixarHTML);
+
 // ====== Tema ======
-document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement,cur=r.getAttribute('data-theme'),dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.setAttribute('data-theme',dark?'light':'dark');if(ULTIMO)render(ULTIMO);});
+document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement,cur=r.getAttribute('data-theme'),dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.setAttribute('data-theme',dark?'light':'dark');if(ULTIMO)reagregar();});
 
 // ====== Ciclo de atualização ======
 let ULTIMO=null, timer=null;
@@ -614,7 +684,7 @@ async function atualizar(){
   try{
     const btn=document.getElementById('refresh'); btn.style.opacity='.5';
     RAW=await carregar();
-    ULTIMO=agregar(RAW);
+    ULTIMO=agregar(rowsFiltradas());
     render(ULTIMO);
     live.className='live'; live.innerHTML='<span class="dot"></span>AO VIVO';
     btn.style.opacity='1';
