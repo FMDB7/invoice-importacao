@@ -777,6 +777,42 @@ function avisarEmpresaDiferente() {
     showToast(`Invoice salva na ${emp.sigla}. Troque para ${emp.sigla} para vê-la.`, "info");
 }
 
+// Identificação da empresa nos relatórios (PDF e Excel/CSV)
+function rotuloRelatorio() {
+  if (!empresaAtiva) return { titulo: "", sub: "", cor: "#1e3a8a" };
+  if (emGrupo()) {
+    const nomes = empresas.map(e => e.razao_social);
+    return {
+      titulo: "CONSOLIDADO GRUPO — " + (nomes.length > 1 ? nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] : nomes.join("")),
+      sub: empresas.map(e => `${e.sigla} (CNPJ ${e.cnpj})`).join(" + "),
+      cor: GRUPO_VISAO.cor
+    };
+  }
+  return { titulo: empresaAtiva.razao_social, sub: `${empresaAtiva.sigla} • CNPJ ${empresaAtiva.cnpj}`, cor: empresaAtiva.cor || "#1e3a8a" };
+}
+
+function bannerEmpresaHtml() {
+  const r = rotuloRelatorio();
+  if (!r.titulo) return "";
+  return `<div style="background:${esc(r.cor)};color:#fff;padding:10px 16px;border-radius:8px;margin:0 0 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:'Segoe UI',Arial,sans-serif"><div style="font-size:15px;font-weight:700">${esc(r.titulo)}</div><div style="font-size:11px;opacity:.9">${esc(r.sub)}</div></div>`;
+}
+
+// Todo relatório aberto em nova janela (PDF/impressão) recebe a faixa com o nome da empresa
+function instalarEmpresaNosRelatorios() {
+  if (window.__abrirOriginal) return;
+  window.__abrirOriginal = window.open.bind(window);
+  window.open = (...args) => {
+    const w = window.__abrirOriginal(...args);
+    try {
+      if (w && w.document) {
+        const dw = w.document.write.bind(w.document);
+        w.document.write = h => dw(String(h).replace(/<body[^>]*>/i, m => m + bannerEmpresaHtml()));
+      }
+    } catch (_) {}
+    return w;
+  };
+}
+
 // Nomes dos arquivos .xlsx exportados passam a levar a sigla da empresa (ex.: invoices-TOP.xlsx)
 function instalarSiglaNosArquivos() {
   if (typeof XLSX === "undefined" || XLSX.__siglaInstalada) return;
@@ -881,6 +917,7 @@ function iniciarApp() {
   aplicarTemaEmpresa();
   renderSeletorEmpresa();
   instalarSiglaNosArquivos();
+  instalarEmpresaNosRelatorios();
   iniciarRealtime();
   renderTabBar();
   renderTab("Dashboard");
@@ -2676,7 +2713,7 @@ async function excluirUsuario(userId,email){
 function exportarUsuariosCSV(){
   const headers=["Nome","E-mail","Perfil","Status","Primeiro Login"];
   const rows=usuarios.map(u=>[csvEsc(u.nome||""),csvEsc(u.email),csvEsc(u.perfil),csvEsc(u.ativo?"Ativo":"Inativo"),csvEsc(u.nome?"Sim":"Aguardando")]);
-  dlCSV(buildCSV(headers,rows),"usuarios.csv");showToast("CSV exportado!");
+  dlCSV(buildCSV(headers,rows,null,{semEmpresa:true}),"usuarios.csv");showToast("CSV exportado!");
 }
 
 
@@ -4239,13 +4276,16 @@ function csvNum(v){ if(v===null||v===undefined||v==="")return'""'; let n=typeof 
 function csvTaxa(v){ if(v===null||v===undefined||v==="")return'""'; const n=parseFloat(v); return isNaN(n)?'""':String(n).replace(".",","); }
 function csvInt(v){ const n=parseInt(v,10); return isNaN(n)?'""':String(n); }
 function csvPct(v,t){ if(!t||t===0)return'"0,00%"'; return csvEsc(((v/t)*100).toFixed(2).replace(".",",")+"%"); }
-function buildCSV(headerRow,dataRows,summaryBlocks){
-  const lines=["sep=;",headerRow.map(h=>csvEsc(h)).join(SEP)];
+function buildCSV(headerRow,dataRows,summaryBlocks,opts){
+  const lines=["sep=;"];
+  const rot=rotuloRelatorio();
+  if(rot.titulo&&!(opts&&opts.semEmpresa)){ lines.push(csvEsc(rot.titulo)); lines.push(csvEsc(rot.sub)); lines.push(""); }
+  lines.push(headerRow.map(h=>csvEsc(h)).join(SEP));
   dataRows.forEach(r=>lines.push(r.join(SEP)));
   if(summaryBlocks&&summaryBlocks.length){ summaryBlocks.forEach(block=>{ lines.push(""); lines.push(csvEsc("=== "+block.title+" ===")); lines.push(block.headers.map(h=>csvEsc(h)).join(SEP)); block.rows.forEach(r=>lines.push(r.join(SEP))); }); }
   return lines.join("\r\n");
 }
-function dlCSV(content,filename){ const a=document.createElement("a"); a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(content); a.download=filename.endsWith(".csv")?filename:filename+".csv"; a.click(); }
+function dlCSV(content,filename){ if(siglaAtiva()&&!/^usuarios/i.test(filename)) filename=filename.replace(/(\.csv)?$/i,"-"+siglaAtiva()+".csv"); const a=document.createElement("a"); a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(content); a.download=filename.endsWith(".csv")?filename:filename+".csv"; a.click(); }
 
 
 function exportPDFBaixas() {
@@ -4378,7 +4418,9 @@ function exportCSVComDados(filtradas, nomeArq) {
     "Emissão","Vencimento","Moeda","Valor Moeda","Taxa","Valor R$",
     "Condição Pgto","Status Pgto","Dt. Pgto","Banco","Observação"];
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+  const rot = rotuloRelatorio();
+  const topo = rot.titulo ? [[rot.titulo], [rot.sub], []] : [];
+  const ws = XLSX.utils.aoa_to_sheet([...topo, header, ...rows]);
   ws["!cols"] = header.map((_,i)=>({wch: i===2||i===3?24:i===4?18:i===16?30:13}));
   XLSX.utils.book_append_sheet(wb, ws, "Invoices");
   XLSX.writeFile(wb, nomeArq+".xlsx");
