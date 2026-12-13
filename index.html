@@ -633,8 +633,8 @@ async function buscarUsuario(email, nome) {
 function mostrarFaixaTeste() {
   if (/(^|\.)invoice-importacao\.com\.br$/.test(location.hostname)) return;
   const f = document.createElement("div");
-  f.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#b45309;color:#fff;font:700 12px system-ui;text-align:center;padding:4px";
-  f.textContent = "CÓPIA DE TESTE (Fase 1D) — conectada aos dados REAIS: use só para testar o login e a leitura";
+  f.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#b45309;color:#fff;font:700 11px system-ui;padding:5px 10px;border-radius:6px;opacity:.92;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)";
+  f.textContent = "CÓPIA DE TESTE — dados REAIS: só login e leitura";
   document.body.appendChild(f);
 }
 
