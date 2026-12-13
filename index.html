@@ -796,13 +796,30 @@ function rotuloRelatorio() {
   return { titulo: empresaAtiva.razao_social, sub: `${empresaAtiva.sigla} • CNPJ ${empresaAtiva.cnpj}`, cor: empresaAtiva.cor || "#1e3a8a" };
 }
 
-function bannerEmpresaHtml() {
-  const r = rotuloRelatorio();
-  if (!r.titulo) return "";
-  return `<div style="background:${esc(r.cor)};color:#fff;padding:10px 16px;border-radius:8px;margin:0 0 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:'Segoe UI',Arial,sans-serif"><div style="font-size:15px;font-weight:700">${esc(r.titulo)}</div><div style="font-size:11px;opacity:.9">${esc(r.sub)}</div></div>`;
+function nomeEmpresaRelatorio() {
+  if (!empresaAtiva) return "";
+  if (emGrupo()) {
+    const nomes = empresas.map(e => e.razao_social);
+    return "Consolidado Grupo — " + (nomes.length > 1 ? nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] : nomes.join(""));
+  }
+  return empresaAtiva.razao_social;
 }
 
-// Todo relatório aberto em nova janela (PDF/impressão) recebe a faixa com o nome da empresa
+// Coloca o nome da empresa DENTRO do cabeçalho do relatório, acima do título.
+// Se o relatório tiver um cabeçalho de outro formato, usa uma faixa no topo da página.
+function injetarEmpresaNoHtml(html) {
+  const nome = nomeEmpresaRelatorio();
+  if (!nome) return html;
+  const linha = `<div style="color:#fff;font-size:13px;font-weight:700;margin-bottom:3px;line-height:1.2">${esc(nome)}</div>`;
+  let out = html.replace(/(<div class="hdr">(?:<div>)?)(<h1>)/i, (m, a, b) => a + linha + b);
+  if (out !== html) return out;
+  out = html.replace(/(<div style="background:linear-gradient\([^"]*"[^>]*>\s*<div[^>]*>)/i, (m, a) => a + linha);
+  if (out !== html) return out;
+  const faixa = `<div style="background:${esc(emGrupo() ? GRUPO_VISAO.cor : (empresaAtiva.cor || "#1e3a8a"))};color:#fff;padding:10px 16px;border-radius:8px;margin:0 0 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:700">${esc(nome)}</div>`;
+  return html.replace(/<body[^>]*>/i, m => m + faixa);
+}
+
+// Todo relatório aberto em nova janela (PDF/impressão) passa a identificar a empresa
 function instalarEmpresaNosRelatorios() {
   if (window.__abrirOriginal) return;
   window.__abrirOriginal = window.open.bind(window);
@@ -811,7 +828,7 @@ function instalarEmpresaNosRelatorios() {
     try {
       if (w && w.document) {
         const dw = w.document.write.bind(w.document);
-        w.document.write = h => dw(String(h).replace(/<body[^>]*>/i, m => m + bannerEmpresaHtml()));
+        w.document.write = h => dw(injetarEmpresaNoHtml(String(h)));
       }
     } catch (_) {}
     return w;
