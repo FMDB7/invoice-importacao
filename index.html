@@ -4262,8 +4262,8 @@ function exportPDFMultiForn() {
   }).join("") + `</div>`;
 
   const w=window.open("","_blank");
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório Fornecedores — Câmbio Importação</title><style>${pdfStyles()}</style></head><body>
-  <div class="hdr"><div><h1>🏢 Relatório Fornecedores — Câmbio Importação</h1><p>Gerado em ${new Date().toLocaleDateString("pt-BR")} | ${selForns.length} fornecedor(es)</p></div><div><b>${invs.length}</b> invoices</div></div>
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório Fornecedores</title><style>${pdfStyles()}</style></head><body>
+  <div class="hdr"><div><h1>🏢 Relatório Fornecedores</h1><p>Gerado em ${new Date().toLocaleDateString("pt-BR")} | ${selForns.length} fornecedor(es)</p></div><div><b>${invs.length}</b> invoices</div></div>
   ${pdfResumMoedas(invs,"Resumo por Moeda")}
   <div style="margin:16px 0">
     <div style="font-weight:700;font-size:13px;color:#1e3a5f;margin-bottom:10px;border-bottom:2px solid #e2e8f0;padding-bottom:6px">🏢 Resumo por Fornecedor</div>
@@ -4271,7 +4271,7 @@ function exportPDFMultiForn() {
   </div>
   <table><thead><tr><th>Fornecedor</th><th>Nº Invoice</th><th>Emissão</th><th>Vencimento</th><th>Moeda</th><th>Valor Moeda</th><th>Taxa</th><th>Valor R$</th><th>Cond.</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="tot"><b>Total R$:</b> <span style="color:#16a34a">${fmtBRL(totR)}</span></div>
-  <div class="footer"><span>Relatório Fornecedores — Câmbio Importação</span><span>Gerado em ${new Date().toLocaleDateString("pt-BR")} ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span></div>
+  <div class="footer"><span>Relatório Fornecedores</span><span>Gerado em ${new Date().toLocaleDateString("pt-BR")} ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span></div>
   <script>window.print()<\/script></body></html>`);
   w.document.close();
 }
@@ -4369,7 +4369,7 @@ function exportPDFBaixas() {
   const thS="padding:7px 8px;background:#7c3aed;color:#fff;font-size:10px;font-weight:500;text-align:left";
   const w=window.open("","_blank","width=1100,height=800");
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-  <title>Relatório de Baixas Câmbio Futuro — Câmbio Importação</title>
+  <title>Relatório de Baixas Câmbio Futuro</title>
   <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',Arial,sans-serif;padding:20px;color:#1e293b;font-size:12px;background:#faf9ff}@media print{body{padding:10px;background:#fff}}@page{margin:15mm}</style>
   </head><body>
   <div style="background:linear-gradient(135deg,#5b21b6,#7c3aed);color:#fff;border-radius:12px;padding:18px 22px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start">
@@ -4399,7 +4399,7 @@ function exportPDFBaixas() {
     <span style="font-weight:800;color:#7c3aed;font-size:16px">${fmtBRL(totR)}</span>
     <span style="color:#64748b;font-size:10px">${baixas.length} baixa(s)</span>
   </div>
-  <div style="margin-top:12px;text-align:center;font-size:9px;color:#94a3b8">Relatório de Baixas Câmbio Futuro — Câmbio Importação | Gerado em ${dtExp}</div>
+  <div style="margin-top:12px;text-align:center;font-size:9px;color:#94a3b8">Relatório de Baixas Câmbio Futuro | Gerado em ${dtExp}</div>
   <script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script>
   </body></html>`);
   w.document.close();
@@ -4487,7 +4487,7 @@ function exportPDFComDados(filtradas, isSel) {
     @media print{body{padding:10px}.no-print{display:none}}</style>
     </head><body>
     <div style="background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;border-radius:10px;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start">
-      <div><div style="font-weight:700;font-size:15px">🌐 ${isSel?"📌 Seleção de Invoices":"Relatório Invoice (Fatura em Aberto) — Câmbio Importação"}</div>
+      <div><div style="font-weight:700;font-size:15px">🌐 ${isSel?"📌 Seleção de Invoices":"Relatório Invoice (Fatura em Aberto)"}</div>
         <div style="font-size:11px;opacity:.8">Exportado em ${dtExp}</div></div>
       <div style="font-size:13px;font-weight:700;opacity:.9">${tituloLabel}</div>
     </div>
@@ -4668,7 +4668,7 @@ function exportPDF(){
   const rows=filtradas.map((i,idx)=>{const cor=i.status_pgto==="Pago Total"?"#16a34a":i.status_pgto==="Em Aberto"?"#dc2626":"#d97706";const td="padding:6px 12px";return`<tr style="background:${idx%2===0?"#fff":"#f8fafc"}"><td style="${td}">${i.pasta||""}</td><td style="${td}">${i.cidade||""}</td><td style="${td}"><b>${i.fornecedor||""}</b></td><td style="${td}">${i.n_fatura||""}</td><td style="${td}">${fmtD(i.emissao_fatura)}</td><td style="${td}">${fmtD(i.vencimento)}</td><td style="${td}">${i.moeda}</td><td style="${td}">${fmtM(parseCurrency(i.valor_moeda),i.moeda)}</td><td style="${td}">${i.taxa||"—"}</td><td style="${td}">${fmtBRL(i.reais)}</td><td style="${td}">${i.cond_pgto||""}</td><td style="${td}"><span style="color:${cor};font-weight:700">${i.status_pgto||""}</span></td><td style="${td};font-size:10px;max-width:160px">${esc(i.obs||"—")}</td></tr>`;}).join("");
   const w=window.open("","_blank");
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Invoices</title><style>${pdfStyles()}</style></head><body>
-  <div class="hdr"><div><h1>🌐 Relatório Invoice (Fatura em Aberto) — Câmbio Importação</h1><p>Exportado em ${new Date().toLocaleDateString("pt-BR")} às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p></div><div><b>${filtradas.length}</b> faturas</div></div>
+  <div class="hdr"><div><h1>🌐 Relatório Invoice (Fatura em Aberto)</h1><p>Exportado em ${new Date().toLocaleDateString("pt-BR")} às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p></div><div><b>${filtradas.length}</b> faturas</div></div>
   <div class="cards"><div class="card" style="background:#fee2e2;border-color:#dc2626"><div class="cl">Em Aberto</div><div class="cv" style="color:#dc2626">${filtradas.filter(i=>i.status_pgto==="Em Aberto").length}</div></div>${MOEDAS.map(m=>{const arr=filtradas.filter(i=>i.moeda===m);if(!arr.length)return"";const vM=arr.reduce((s,i)=>s+parseCurrency(i.valor_moeda),0);const vR=arr.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);const MCOR={USD:"#1d4ed8",EUR:"#7c3aed",CHF:"#dc2626",GBP:"#065f46"};const MBG={USD:"#dbeafe",EUR:"#ede9fe",CHF:"#fee2e2",GBP:"#d1fae5"};const MSIMB={USD:"US$",EUR:"€",CHF:"Fr",GBP:"£"};return`<div class="card" style="background:${MBG[m]||"#f1f5f9"};border-color:${MCOR[m]||"#64748b"}"><div class="cl" style="color:${MCOR[m]}">${MSIMB[m]||""} ${m}</div><div class="cv" style="color:${MCOR[m]}">${(MSIMB[m]||"")+" "+vM.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</div><div style="font-size:11px;font-weight:700;color:#16a34a;margin-top:2px">${fmtBRL(vR)}</div></div>`;}).join("")}<div class="card" style="background:#dbeafe;border-color:#2563eb"><div class="cl">Total R$</div><div class="cv" style="color:#2563eb">${fmtBRL(totR)}</div></div></div>
   <table style="font-size:11px;border-spacing:0"><thead><tr><th style="padding:8px 12px">Pasta</th><th style="padding:8px 12px">Cidade</th><th style="padding:8px 12px">Fornecedor</th><th style="padding:8px 12px">Nº Invoice</th><th style="padding:8px 12px">Emissão</th><th style="padding:8px 12px">Vencimento</th><th style="padding:8px 12px">Moeda</th><th style="padding:8px 12px">Valor na Moeda</th><th style="padding:8px 12px">Taxa</th><th style="padding:8px 12px">Valor R$</th><th style="padding:8px 12px">Cond.</th><th style="padding:8px 12px">Status</th><th style="padding:8px 12px">Observação</th></tr></thead><tbody>${rows}</tbody></table>
   ${pdfResumMoedas(filtradas,"Resumo por Moeda — Invoices")}
@@ -4743,7 +4743,7 @@ function exportPDFPgto(){
   const rows=dados.map((i,idx)=>{const cor=i.status_pgto==="Pago Total"?"#16a34a":i.status_pgto==="Em Aberto"?"#dc2626":"#d97706";return`<tr style="background:${idx%2===0?"#fff":"#f8fafc"}"><td>${i.pasta||""}</td><td>${i.cidade||""}</td><td>${i.n_fatura||""}</td><td>${i.fornecedor||""}</td><td>${i.moeda}</td><td>${fmtM(parseCurrency(i.valor_moeda),i.moeda)}</td><td>${i.taxa||"—"}</td><td>${fmtBRL(i.reais)}</td><td>${fmtD(i.vencimento)}</td><td>${i.cond_pgto||"—"}</td><td><span style="color:${cor};font-weight:700">${i.status_pgto||""}</span></td><td>${fmtD(i.dt_pgto)}</td><td>${i.banco||"—"}</td><td style="font-size:9px;max-width:150px">${esc(i.obs||"—")}</td></tr>`;}).join("");
   const w=window.open("","_blank");
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Pagamentos</title><style>${pdfStyles()}.banco-card{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
-  <div class="hdr"><div><h1>💰 ${ehCF ? "Relatório de Baixas Câmbio Futuro — Câmbio Importação" : "Relatório de Pagamentos — Câmbio Importação"}</h1><p>Exportado em ${new Date().toLocaleDateString("pt-BR")} às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p></div><div><b>${dados.length}</b> registros</div></div>
+  <div class="hdr"><div><h1>💰 ${ehCF ? "Relatório de Baixas Câmbio Futuro" : "Relatório de Pagamentos"}</h1><p>Exportado em ${new Date().toLocaleDateString("pt-BR")} às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p></div><div><b>${dados.length}</b> registros</div></div>
   <div class="cards">
     <div class="card" style="background:#fef3c7;border-color:#d97706"><div class="cl">Pago Parcial</div><div class="cv" style="color:#d97706">${dados.filter(i=>i.status_pgto==="Pago Parcial").length}</div></div>
     <div class="card" style="background:#dcfce7;border-color:#16a34a"><div class="cl">Pago Total</div><div class="cv" style="color:#16a34a">${dados.filter(i=>i.status_pgto==="Pago Total").length}</div></div>
@@ -4790,7 +4790,7 @@ function exportPDFRanking(){
   }).join("");
   const w=window.open("","_blank");
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ranking Fornecedores</title><style>${pdfStyles()}</style></head><body>
-  <div class="hdr"><div><h1>📋 Relatório Fornecedores — Câmbio Importação</h1><p>Gerado em ${new Date().toLocaleDateString("pt-BR")}</p></div><div><b>${forn.length}</b> fornecedores</div></div>
+  <div class="hdr"><div><h1>📋 Relatório Fornecedores</h1><p>Gerado em ${new Date().toLocaleDateString("pt-BR")}</p></div><div><b>${forn.length}</b> fornecedores</div></div>
   <table><thead><tr><th>Fornecedor</th><th>Moeda</th><th>Valor Moeda</th><th style="text-align:center">Em Aberto</th><th style="text-align:center">Pago Total</th><th>Total R$</th></tr></thead><tbody>${rows}</tbody></table>
   ${pdfResumMoedas(invoices,"Resumo Geral por Moeda — Ranking")}
   <div class="tot"><b>Total Geral R$:</b> <span style="color:#16a34a">${fmtBRL(invoices.reduce((s,i)=>s+(parseFloat(i.reais)||0),0))}</span></div>
@@ -4918,7 +4918,7 @@ function exportPDFCambial(){
   const thS="padding:7px 8px;background:#1e3a5f;color:#fff;font-size:10px;font-weight:500;text-align:left";
   const w=window.open("","_blank","width=1100,height=800");
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-  <title>Análise Cambial — Câmbio Importação</title>
+  <title>Análise Cambial</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Segoe UI',Arial,sans-serif;padding:20px;color:#1e293b;font-size:12px;background:#f8fafc}
@@ -4929,7 +4929,7 @@ function exportPDFCambial(){
 
   <div style="background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;border-radius:12px;padding:18px 22px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start">
     <div>
-      <div style="font-size:16px;font-weight:700;margin-bottom:4px">📈 Análise Cambial — Câmbio Importação</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:4px">📈 Análise Cambial</div>
       <div style="font-size:11px;opacity:.8">Exportado em ${dtExp}</div>
     </div>
     <div style="text-align:right">
@@ -4972,7 +4972,7 @@ function exportPDFCambial(){
   </div>
 
   <div style="margin-top:12px;text-align:center;font-size:9px;color:#94a3b8">
-    Análise Cambial — Câmbio Importação &nbsp;|&nbsp; Gerado em ${dtExp}
+    Análise Cambial &nbsp;|&nbsp; Gerado em ${dtExp}
   </div>
 
   <script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script>
