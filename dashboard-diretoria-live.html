@@ -155,10 +155,9 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
   <div class="box">
     <div class="ico">🔐</div>
     <h2>Balanço de Importações</h2>
-    <p>Acesso restrito à diretoria.<br>Informe a senha para visualizar os dados.</p>
-    <input type="password" id="pw" placeholder="Senha de acesso" autocomplete="off" autofocus>
-    <button id="enter">Acessar painel</button>
-    <div class="err" id="pw-err">Senha incorreta. Tente novamente.</div>
+    <p>Acesso restrito à diretoria.<br>Entre com a sua conta corporativa Microsoft para visualizar os dados.</p>
+    <button id="enter">Entrar com Microsoft 365</button>
+    <div class="err" id="pw-err"></div>
     <div class="ft">Grupo Top Internacional Ltda · Controle Cambial</div>
   </div>
 </div>
@@ -175,7 +174,7 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
       <div class="btns">
         <button class="hbtn" id="refresh" title="Atualizar agora">↻</button>
         <button class="hbtn" id="theme" title="Tema">◐</button>
-        <button class="hbtn" id="baixar" title="Baixar este relatório em HTML (abre direto no navegador)">⬇ HTML</button>
+        <button class="hbtn" id="sair" title="Sair">⏻ Sair</button>
       </div>
     </div>
   </div>
@@ -199,45 +198,55 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
 const LOCK_HTML=(document.getElementById('lock')||{}).outerHTML||'';
 </script>
 <script>
-// ===== Gate de senha (hash SHA-256) =====
-const PW_HASH = "c086abbb4104f3224a39905df6b1813ae1cc9ed637435a408ed21de896ee3e5c";
+// ===== Gate de acesso: login Microsoft (Supabase Auth). Só entra quem está cadastrado e ativo =====
 let APP_INICIADO = false;
-async function sha256(txt){
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
-  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+function mostrarErroLogin(msg){
+  const e = document.getElementById('pw-err');
+  e.textContent = msg; e.classList.add('show');
 }
-async function tentarEntrar(){
-  const inp = document.getElementById('pw');
-  const err = document.getElementById('pw-err');
-  const h = await sha256(inp.value);
-  if(h === PW_HASH){
-    document.getElementById('lock').remove();
-    document.getElementById('dash').classList.remove('app-hidden');
-    try{ sessionStorage.setItem('dash_ok','1'); }catch(_){}
-    if(!APP_INICIADO && window.__bootDashboard){ APP_INICIADO=true; window.__bootDashboard(); }
-  } else {
-    err.classList.add('show'); inp.value=''; inp.focus();
-    setTimeout(()=>err.classList.remove('show'), 2500);
-  }
+async function entrarMicrosoft(){
+  document.getElementById('pw-err').classList.remove('show');
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'azure',
+    options: { scopes: 'email', redirectTo: location.origin + location.pathname }
+  });
+  if(error) mostrarErroLogin('Não foi possível iniciar o login: ' + error.message);
 }
-document.getElementById('enter').addEventListener('click', tentarEntrar);
-document.getElementById('pw').addEventListener('keydown', e=>{ if(e.key==='Enter') tentarEntrar(); });
-// lembra a sessão (não pede senha de novo até fechar o navegador)
-try{
-  if(sessionStorage.getItem('dash_ok')==='1'){
-    const lk=document.getElementById('lock'); if(lk) lk.remove();
-    document.getElementById('dash').classList.remove('app-hidden');
-    APP_INICIADO=true; // o boot por sessão é feito no script principal
+async function liberarPainel(session){
+  const email = (session.user.email || '').toLowerCase();
+  const padrao = email.replace(/[\\%_]/g, m => '\\' + m);
+  const { data, error } = await sb.from('usuarios').select('email,perfil,ativo').ilike('email', padrao);
+  if(error){ mostrarErroLogin('Erro ao verificar o acesso: ' + error.message); return; }
+  const u = (data || []).find(x => (x.email || '').toLowerCase() === email);
+  if(!u || u.ativo === false){
+    await sb.auth.signOut();
+    mostrarErroLogin('Usuário não cadastrado ou desativado. Solicite acesso ao administrador.');
+    return;
   }
-}catch(_){}
+  const lk = document.getElementById('lock'); if(lk) lk.remove();
+  document.getElementById('dash').classList.remove('app-hidden');
+  if(!APP_INICIADO && window.__bootDashboard){ APP_INICIADO = true; window.__bootDashboard(); }
+}
+async function iniciarGate(){
+  const qs = new URLSearchParams(location.search);
+  if(qs.get('error_description')){
+    history.replaceState(null, '', location.pathname + location.hash);
+    mostrarErroLogin('Não foi possível entrar: ' + qs.get('error_description'));
+    return;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  if(session) await liberarPainel(session);
+}
+document.getElementById('enter').addEventListener('click', entrarMicrosoft);
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.min.js"></script>
 <script>
-// ====== Conexão Supabase (chave pública anon — protegida por RLS) ======
+// ====== Conexão Supabase (chave pública; os dados só saem com login, protegidos por RLS) ======
 const SB_URL = "https://qnxwbsthhaqbappitviu.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFueHdic3RoaGFxYmFwcGl0dml1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMzQ1ODcsImV4cCI6MjA5NzYxMDU4N30._0E5GsZa8Oeedou32k9lakdZ7a7HKCljBGNLs60UQ84";
-const sb = supabase.createClient(SB_URL, SB_KEY);
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { flowType:'pkce', persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, storage: window.sessionStorage } });
+sb.auth.onAuthStateChange(ev => { if(ev === 'SIGNED_OUT' && APP_INICIADO) location.reload(); });
 
 const MOEDA_META = {USD:{s:'US$',c:'--usd',bg:'--usd-bg'},EUR:{s:'€',c:'--eur',bg:'--eur-bg'},CHF:{s:'Fr',c:'--chf',bg:'--chf-bg'},GBP:{s:'£',c:'--gbp',bg:'--brl-bg'}};
 const PAGOS=['Pago Total','Pago Parcial','Pago Câmbio Futuro','Pago Câmbio Futuro Parcial','Baixa Câmbio Futuro Total','Baixa Câmbio Futuro Parcial'];
@@ -672,7 +681,7 @@ async function baixarHTML(){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
-document.getElementById('baixar').addEventListener('click',baixarHTML);
+document.getElementById('sair').addEventListener('click',()=>sb.auth.signOut());
 
 // ====== Tema ======
 document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement,cur=r.getAttribute('data-theme'),dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.setAttribute('data-theme',dark?'light':'dark');if(ULTIMO)reagregar();});
@@ -707,7 +716,7 @@ window.__bootDashboard = function(){
   atualizar().then(assinarRealtime);
 };
 // se a tela de login já foi liberada por sessão ativa, inicia agora
-try{ if(sessionStorage.getItem('dash_ok')==='1' && !window.__dashStarted){ window.__dashStarted=true; window.__bootDashboard(); } }catch(_){}
+iniciarGate();
 </script>
 </body>
 </html>
