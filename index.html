@@ -359,10 +359,7 @@ input:read-only{background:#f8fafc;cursor:default}
 //  CONFIGURAÇÃO — preencha com seus dados reais
 // ════════════════════════════════════════════════════════
 const CONFIG = {
-  // Microsoft Azure AD
-  msClientId:    "0bf8719c-223e-4f05-81a8-dafffa789ce7",
-  msTenantId:    "8003b84e-097a-420a-afa4-ca9eab1bc74d",
-  msRedirectUri: "https://invoice-importacao.com.br/",
+  // Login Microsoft: feito pelo Supabase (provedor Azure, diretório 8003b84e-097a-420a-afa4-ca9eab1bc74d)
 
   // Supabase
   supabaseUrl:   "https://qnxwbsthhaqbappitviu.supabase.co",
@@ -404,7 +401,6 @@ let usuarios       = [];
 let fornecedoresCadastrados = []; // fornecedores da tabela fornecedores
 let currentTab     = "Dashboard";
 let currentUser    = null;   // { id, nome, email, perfil }
-let msAccessToken  = null;
 let editIndex      = null;
 
 function formatValorBRL(input) {
@@ -529,36 +525,34 @@ let filtros = {
 window.onload = async () => {
   // Inicializa Supabase (se configurado)
   if (!CONFIG.supabaseUrl.includes("SEU_PROJETO")) {
-    supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+    supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
+      auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.sessionStorage }
+    });
+    supabaseClient.auth.onAuthStateChange((evento) => {
+      if (evento === "SIGNED_OUT" && currentUser) logout();
+    });
+  }
+  mostrarFaixaTeste();
+
+  if (!supabaseClient) {
+    esconderLoading(); mostrarLogin();
+    showToast("Configuração do banco ausente.", "err");
+    return;
   }
 
-  // Verifica retorno OAuth Microsoft
-  const hash = window.location.hash;
-  if (hash.includes("access_token")) {
-    const params  = new URLSearchParams(hash.substring(1));
-    msAccessToken = params.get("access_token");
+  // Erro devolvido pelo provedor de login (ex.: conta de fora do diretório)
+  const qs = new URLSearchParams(window.location.search);
+  if (qs.get("error_description")) {
     window.history.replaceState(null, null, window.location.pathname);
-    await autenticarComMS();
+    esconderLoading(); mostrarLogin();
+    showToast("Não foi possível entrar: " + qs.get("error_description"), "err");
     return;
   }
 
-  // Verifica sessão salva
-  const sessao = sessionStorage.getItem("inv_user");
-  if (sessao) {
-    const dados = JSON.parse(sessao);
-    // Verifica expiração da sessão (8 horas)
-    if (dados._expira && Date.now() > dados._expira) {
-      sessionStorage.removeItem("inv_user");
-      esconderLoading();
-      mostrarLogin();
-      setTimeout(() => showToast("Sessão expirada. Faça login novamente.", "info"), 500);
-      return;
-    }
-    const { _expira, ...userData } = dados;
-    currentUser = userData;
-    await carregarDados();
-    iniciarApp();
-    return;
+  // Sessão do Supabase (inclui o retorno do login Microsoft, via código PKCE na URL)
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (session) {
+    if (await abrirSessao(session)) return;
   }
 
   esconderLoading();
@@ -569,100 +563,87 @@ window.onload = async () => {
 //  AUTH — MICROSOFT 365
 // ════════════════════════════════════════════════════════
 function loginMicrosoft() {
-  if (CONFIG.msClientId === "SEU_CLIENT_ID_AZURE") {
-    alert("⚙️ Configure as credenciais do Azure AD e Supabase no objeto CONFIG no topo do código.");
-    return;
-  }
-  const params = new URLSearchParams({
-    client_id:     CONFIG.msClientId,
-    response_type: "token",
-    redirect_uri:  CONFIG.msRedirectUri,
-    scope:         "User.Read",
-    response_mode: "fragment",
-    nonce:         Math.random().toString(36)
-  });
-  window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?${params}`;
+  // O login Microsoft agora é feito pelo Supabase (provedor Azure restrito ao diretório da empresa)
+  supabaseClient.auth.signInWithOAuth({
+    provider: "azure",
+    options: { redirectTo: window.location.origin + window.location.pathname, scopes: "email" }
+  }).then(({ error }) => { if (error) showToast("Erro ao iniciar o login: " + error.message, "err"); });
 }
 
-async function autenticarComMS() {
-  mostrarLoading("Autenticando com Microsoft...");
-  try {
-    const resp = await fetch("https://graph.microsoft.com/v1.0/me", {
-      headers: { Authorization: `Bearer ${msAccessToken}` }
-    });
-    const msUser = await resp.json();
-    const email  = msUser.mail || msUser.userPrincipalName;
-    const nome   = msUser.displayName;
+const SESSAO_MAX_MS = 8 * 60 * 60 * 1000; // teto de 8 horas, como antes
 
-    // Busca ou cria usuário no Supabase
-    currentUser = await buscarOuCriarUsuario(email, nome);
-    sessionStorage.setItem("inv_user", JSON.stringify({...currentUser, _expira: Date.now() + 8*60*60*1000}));
+async function abrirSessao(session) {
+  mostrarLoading("Verificando acesso...");
+  try {
+    const email = (session.user.email || "").toLowerCase();
+    const meta  = session.user.user_metadata || {};
+    const nome  = meta.full_name || meta.name || email;
+
+    // Teto absoluto da sessão
+    let inicio = Number(sessionStorage.getItem("inv_login_em") || 0);
+    if (!inicio) { inicio = Date.now(); sessionStorage.setItem("inv_login_em", String(inicio)); }
+    if (Date.now() - inicio > SESSAO_MAX_MS) {
+      await supabaseClient.auth.signOut();
+      sessionStorage.removeItem("inv_login_em");
+      esconderLoading(); mostrarLogin();
+      showToast("Sessão expirada. Faça login novamente.", "info");
+      return false;
+    }
+
+    const user = await buscarUsuario(email, nome);
+    if (!user) {
+      await supabaseClient.auth.signOut();
+      esconderLoading(); mostrarLogin();
+      showToast("Usuário não cadastrado. Solicite acesso ao administrador.", "err");
+      return false;
+    }
+    currentUser = user;
     await carregarDados();
     iniciarApp();
-  } catch(e) {
-    esconderLoading();
-    mostrarLogin();
-    showToast("Erro ao autenticar com Microsoft: " + e.message, "err");
+    return true;
+  } catch (e) {
+    esconderLoading(); mostrarLogin();
+    showToast("Erro ao autenticar: " + e.message, "err");
+    return false;
   }
 }
 
-async function buscarOuCriarUsuario(email, nome) {
-  if (!supabaseClient) return { id: "demo", nome, email, perfil: "admin" };
-
-  // Tenta buscar usuário existente
-  let { data: user } = await supabaseClient
-    .from("usuarios")
-    .select("*")
-    .eq("email", email)
-    .single();
-
-  if (!user) {
-    // Primeiro usuário = admin; demais = visualizador até admin definir perfil
-    const { count } = await supabaseClient.from("usuarios").select("*", { count: "exact", head: true });
-    const perfil = (count === 0) ? "admin" : "visualizador";
-
-    const { data: novo } = await supabaseClient
-      .from("usuarios")
-      .insert({ nome, email, perfil, ativo: true })
-      .select()
-      .single();
-    user = novo;
-    showToast(`Bem-vindo! Perfil atribuído: ${perfil === "admin" ? "Admin" : "Visualizador"}`);
-  }
+// Só entra quem já está cadastrado (sem autocadastro) e ativo
+async function buscarUsuario(email, nome) {
+  const padrao = email.replace(/[\\%_]/g, m => "\\" + m);
+  const { data, error } = await supabaseClient.from("usuarios").select("*").ilike("email", padrao);
+  if (error) throw error;
+  const user = (data || []).find(u => (u.email || "").toLowerCase() === email);
+  if (!user) return null;
 
   // ── VERIFICAÇÃO DE SEGURANÇA: usuário inativo não pode acessar ──
   if (user.ativo === false) {
-    sessionStorage.removeItem("inv_user");
+    await supabaseClient.auth.signOut();
     esconderLoading();
     mostrarLogin();
     document.getElementById("loginScreen").innerHTML += `
-      <div style="position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#dc2626;color:#fff;padding:14px 28px;border-radius:10px;font-weight:700;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.3);z-index:999">
+      <div style="position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#dc2626;color:#fff;padding:14px 28px;border-radius:10px;font-weight:700;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.3);z-index:9999">
         🔒 Acesso bloqueado — sua conta foi desativada. Contate o administrador.
       </div>`;
     throw new Error("Usuário inativo");
   }
-
-  // Atualiza nome se mudou
-  if (user.nome !== nome) {
-    await supabaseClient.from("usuarios").update({ nome }).eq("id", user.id);
-    user.nome = nome;
-  }
-
   return user;
 }
 
-function loginDemo() {
-  currentUser = { id: "demo-admin", nome: "Usuário Demo", email: "demo@empresa.com.br", perfil: "admin" };
-  sessionStorage.setItem("inv_user", JSON.stringify({...currentUser, _expira: Date.now() + 8*60*60*1000}));
-  invoices = getDemoData();
-  iniciarApp();
+function mostrarFaixaTeste() {
+  if (/(^|\.)invoice-importacao\.com\.br$/.test(location.hostname)) return;
+  const f = document.createElement("div");
+  f.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#b45309;color:#fff;font:700 12px system-ui;text-align:center;padding:4px";
+  f.textContent = "CÓPIA DE TESTE (Fase 1D) — conectada aos dados REAIS: use só para testar o login e a leitura";
+  document.body.appendChild(f);
 }
 
 function logout() {
   sessionStorage.removeItem("inv_user");
+  sessionStorage.removeItem("inv_login_em");
   if (realtimeSub) realtimeSub.unsubscribe();
   currentUser    = null;
-  msAccessToken  = null;
+  if (supabaseClient) supabaseClient.auth.signOut();
   invoices       = [];
   document.getElementById("appScreen").style.display  = "none";
   document.getElementById("loginScreen").style.display = "flex";
