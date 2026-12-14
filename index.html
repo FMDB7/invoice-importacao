@@ -2472,9 +2472,10 @@ async function salvarPagamento() {
     status_pgto:  document.getElementById("p_status").value
   };
 
-  fecharModal("modalPgto");
+  if (!update.banco) { showToast("Selecione o banco antes de confirmar.","err"); return; }
 
   if (!supabaseClient) {
+    fecharModal("modalPgto");
     const idx = invoices.findIndex(i => i.id === pgtoTarget);
     if (idx !== -1) invoices[idx] = { ...invoices[idx], ...update };
     renderTabPgtoAtual();
@@ -2483,10 +2484,21 @@ async function salvarPagamento() {
   }
 
   mostrarLoading("Salvando pagamento...");
-  await supabaseClient.from("invoices").update(update).eq("id", pgtoTarget);
+  let erro = null;
+  try {
+    const r = await supabaseClient.from("invoices").update(update).eq("id", pgtoTarget).select("id");
+    if (r.error) erro = r.error;
+    else if (!r.data || !r.data.length) erro = { message: "o servidor não aceitou a alteração (sessão expirada ou sem permissão). Saia e entre de novo." };
+  } catch (e) { erro = e; }
+  esconderLoading();
+  if (erro) {
+    // mantém a janela aberta para a pessoa tentar de novo e mostra o motivo real
+    showToast("Erro ao salvar o pagamento: " + (erro.message || erro), "err");
+    return;
+  }
+  fecharModal("modalPgto");
   const idx = invoices.findIndex(i => i.id === pgtoTarget);
   if (idx !== -1) invoices[idx] = { ...invoices[idx], ...update };
-  esconderLoading();
   renderTabPgtoAtual();
   showToast("✅ Pagamento registrado!");
 }
@@ -2495,7 +2507,10 @@ async function desfazerPagamento(id) {
   if (!pode("pagamento")) { showToast("Sem permissão","err"); return; }
   if (!confirm("Desfazer pagamento?")) return;
   const update = { dt_pgto:null, banco:null, taxa:null, reais:null, status_cambio:"Pendente", status_pgto:"Em Aberto" };
-  if (supabaseClient) await supabaseClient.from("invoices").update(update).eq("id", id);
+  if (supabaseClient) {
+    const r = await supabaseClient.from("invoices").update(update).eq("id", id).select("id");
+    if (r.error || !r.data || !r.data.length) { showToast("Erro ao desfazer o pagamento: " + ((r.error && r.error.message) || "o servidor não aceitou a alteração"), "err"); return; }
+  }
   const idx = invoices.findIndex(i => i.id === id);
   if (idx !== -1) invoices[idx] = { ...invoices[idx], ...update };
   renderTabPgtoAtual();
