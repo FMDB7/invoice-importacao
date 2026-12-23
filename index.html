@@ -3222,7 +3222,7 @@ function renderInvoices() {
 
 // Verifica se o perfil pode editar inline
 function podeEditarInline() {
-  return ["admin","financeiro","cambio"].includes(currentUser?.perfil);
+  return false; // edição inline desativada: edição agora é feita pelo modal
 }
 
 // Renderiza uma linha da tabela (normal ou em modo edição)
@@ -3282,8 +3282,8 @@ function renderInvoiceRow(i) {
   }
 
   // ── LINHA NORMAL (visualização) ──
-  const canInline = podeEditarInline();
-  const cellAttr  = canInline ? `class="cell-edit" onclick="ativarEdicaoInline('${sid}')"` : "";
+  const canInline = pode("editar");
+  const cellAttr  = canInline ? `class="cell-edit" onclick="editarInvoice('${sid}')"` : "";
   const hint      = canInline ? `<span class="edit-hint">✏️ Clique para editar</span>` : "";
 
   return `<tr id="row-${sid}">
