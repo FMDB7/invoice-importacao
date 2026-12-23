@@ -3239,13 +3239,14 @@ function renderInvoiceRow(i) {
     const vmFmt = vm ? vm.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}) : "";
     const taxaFmt = i.taxa ? parseFloat(i.taxa).toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4}) : "";
     return `<tr class="row-editing" id="row-${sid}">
-      <td><input class="inline-input" id="ie_pasta_${sid}" value="${i.pasta||""}" style="width:72px"></td>
-      <td><input class="inline-input" id="ie_cidade_${sid}" value="${i.cidade||""}" style="width:82px"></td>
+      <td style="width:36px"></td>
+      <td><input class="inline-input" id="ie_pasta_${sid}" value="${esc(i.pasta||"")}" style="width:72px"></td>
+      <td><input class="inline-input" id="ie_cidade_${sid}" value="${esc(i.cidade||"")}" style="width:82px"></td>
       <td>
-        <input class="inline-input" id="ie_fornecedor_${sid}" value="${i.fornecedor||""}" placeholder="Fornecedor" style="width:120px;margin-bottom:3px">
-        <input class="inline-input" id="ie_marca_${sid}" value="${i.marca||""}" placeholder="Marca" style="width:120px;font-size:11px">
+        <input class="inline-input" id="ie_fornecedor_${sid}" value="${esc(i.fornecedor||"")}" placeholder="Fornecedor" style="width:120px;margin-bottom:3px">
+        <input class="inline-input" id="ie_marca_${sid}" value="${esc(i.marca||"")}" placeholder="Marca" style="width:120px;font-size:11px">
       </td>
-      <td><input class="inline-input" id="ie_n_fatura_${sid}" value="${i.n_fatura||""}" style="width:100px"></td>
+      <td><input class="inline-input" id="ie_n_fatura_${sid}" value="${esc(i.n_fatura||"")}" style="width:100px"></td>
       <td><input type="date" class="inline-input" id="ie_emissao_${sid}" value="${i.emissao_fatura||""}" style="width:130px"></td>
       <td><input type="date" class="inline-input" id="ie_vencimento_${sid}" value="${i.vencimento||""}" style="width:130px"></td>
       <td>
@@ -3271,7 +3272,7 @@ function renderInvoiceRow(i) {
           ${STATUS_CAM.map(s=>`<option value="${s}"${i.status_cambio===s?" selected":""}>${s}</option>`).join("")}
         </select>
       </td>
-      <td><input class="inline-input" id="ie_awb_${sid}" value="${i.awb_bl||""}" style="width:90px"></td>
+      <td><input class="inline-input" id="ie_awb_${sid}" value="${esc(i.awb_bl||"")}" style="width:90px"></td>
       <td><input class="inline-input" id="ie_obs_${sid}" value="${esc(i.obs||"")}" placeholder="Obs..." style="width:120px"></td>
       <td style="white-space:nowrap">
         <button class="save-row-btn" onclick="salvarLinhaInline('${sid}')">✅ Salvar</button>
