@@ -1268,6 +1268,16 @@ function selecionarCond(val) {
   const dd = document.getElementById("cond-dd");
   if (dd) dd.style.display = "none";
 }
+// Seletor de ano em formato de pílulas (Todos os anos / 2026 / 2027)
+function renderSeletorAno(anos, anoAtivo, fnSelecionar) {
+  return `
+    <div style="display:inline-flex;flex-wrap:wrap;gap:4px;background:#1e3a5f;border-radius:12px;padding:4px;margin-bottom:12px">
+      ${["", ...anos].map(a => {
+        const sel = anoAtivo === a;
+        return `<button onclick="${fnSelecionar}('${a}')" aria-pressed="${sel}" style="padding:7px 18px;border-radius:9px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:${sel?"#fff":"transparent"};color:${sel?"#1e3a5f":"#cbd5e1"};box-shadow:${sel?"0 2px 6px rgba(0,0,0,.2)":"none"}">${a||"Todos os anos"}</button>`;
+      }).join("")}
+    </div>`;
+}
 function selecionarAnoInv(ano) {
   filtros.inv.anoVcto = (filtros.inv.anoVcto === ano) ? "" : ano;
   if (filtros.inv.anoVcto && filtros.inv.mesVcto && filtros.inv.mesVcto.substring(0,4) !== filtros.inv.anoVcto) filtros.inv.mesVcto = "";
@@ -3064,13 +3074,7 @@ function renderInvoices() {
   // Seletor de ano
   const anosInv = [...new Set(mesesSet.map(m => m.substring(0,4)))].sort();
   const anoAtivoInv = filtros.inv.anoVcto;
-  const anosHTML = anosInv.length > 1 ? `
-    <div style="display:inline-flex;gap:4px;background:#1e3a5f;border-radius:12px;padding:4px;margin-bottom:12px">
-      ${["", ...anosInv].map(a => {
-        const sel = anoAtivoInv === a;
-        return `<button onclick="selecionarAnoInv('${a}')" style="padding:7px 18px;border-radius:9px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:${sel?"#fff":"transparent"};color:${sel?"#1e3a5f":"#cbd5e1"};box-shadow:${sel?"0 2px 6px rgba(0,0,0,.2)":"none"}">${a||"Todos os anos"}</button>`;
-      }).join("")}
-    </div>` : "";
+  const anosHTML = anosInv.length > 1 ? renderSeletorAno(anosInv, anoAtivoInv, "selecionarAnoInv") : "";
   const mesesVisiveis = anoAtivoInv ? mesesSet.filter(m => m.substring(0,4) === anoAtivoInv) : mesesSet;
 
   // Botões de mês
@@ -3608,7 +3612,7 @@ function renderPagamentos(modo) {
 
   // Anos e meses disponíveis nos pagamentos (dt_pgto preenchido)
   const pgtoComDt = invoices.filter(i=>i.dt_pgto&&typeof i.dt_pgto==="string"&&i.dt_pgto.length>=7&&STATUS_BASE.includes(i.status_pgto));
-  const anosDisp  = [...new Set(pgtoComDt.filter(i=>i.dt_pgto).map(i=>(i.dt_pgto||"").substring(0,4)))].sort().reverse();
+  const anosDisp  = [...new Set(pgtoComDt.filter(i=>i.dt_pgto).map(i=>(i.dt_pgto||"").substring(0,4)))].sort();
   const anoAtivo  = f.ano;
   const mesAtivo  = f.mes;
 
@@ -3616,19 +3620,7 @@ function renderPagamentos(modo) {
   const pgtoBase  = anoAtivo ? pgtoComDt.filter(i=>i.dt_pgto&&(i.dt_pgto||"").substring(0,4)===anoAtivo) : pgtoComDt;
   const mesesDisp = [...new Set(pgtoBase.filter(i=>i.dt_pgto).map(i=>(i.dt_pgto||"").substring(5,7)))].sort();
 
-  const botoesAnoHTML = anosDisp.length > 0 ? `
-    <div style="margin-bottom:10px">
-      <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px">Ano</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${anosDisp.map(a => {
-          const isSel = anoAtivo === a;
-          const tot = pgtoComDt.filter(i=>i.dt_pgto&&(i.dt_pgto||"").substring(0,4)===a).reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
-          return `<button onclick="selecionarAnoPgto('${a}')" style="padding:7px 16px;border-radius:10px;border:2px solid ${isSel?"#2563eb":"#e2e8f0"};background:${isSel?"#2563eb":"#fff"};color:${isSel?"#fff":"#475569"};cursor:pointer;font-size:13px;font-weight:700;transition:all .15s;box-shadow:${isSel?"0 4px 12px rgba(37,99,235,.3)":"none"}">
-            ${a} <span style="font-size:10px;opacity:.8">${fmtBRL(tot).replace("R$","").trim()}</span>
-          </button>`;
-        }).join("")}
-      </div>
-    </div>` : "";
+  const botoesAnoHTML = anosDisp.length > 0 ? `<div>${renderSeletorAno(anosDisp, anoAtivo, "selecionarAnoPgto")}</div>` : "";
 
   const botoesMesHTML = mesesDisp.length > 0 ? `
     <div style="margin-bottom:14px">
