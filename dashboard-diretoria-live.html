@@ -53,7 +53,9 @@ header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;paddi
 .live.err .dot{background:#f87171;animation:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .btns{display:flex;gap:7px}
-.anos{display:inline-flex;gap:4px;margin-top:9px;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
+.filtros{display:flex;flex-wrap:wrap;gap:0 10px}
+.anos[hidden]{display:none}
+.anos{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:9px;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
 .anos button{appearance:none;border:none;background:none;color:rgba(255,255,255,.75);font-family:inherit;font-size:12px;font-weight:700;padding:5px 13px;border-radius:7px;cursor:pointer}
 .anos button:hover{color:#fff}
 .anos button[aria-pressed="true"]{background:#fff;color:var(--brand)}
@@ -167,7 +169,10 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
     <div>
       <div class="hd-title">🌐 Balanço de Importações — Grupo Top Internacional</div>
       <div class="hd-sub">Controle Cambial · Visão Diretoria · <span id="periodo">carregando…</span></div>
-      <div class="anos" id="anos" role="group" aria-label="Ano"></div>
+      <div class="filtros">
+        <div class="anos" id="empresas" role="group" aria-label="Empresa" hidden></div>
+        <div class="anos" id="anos" role="group" aria-label="Ano"></div>
+      </div>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-start">
       <div class="hd-meta"><b class="tnum" id="hd-total">—</b><br><span id="hd-count">—</span><br><span class="live" id="live"><span class="dot"></span>AO VIVO</span></div>
@@ -262,7 +267,17 @@ let RAW=[]; // todas as invoices
 let anoSel='todos'; // 'todos' | '2026' | '2027' ...
 const dataRef=r=>r.vencimento||r.emissao_fatura||'';
 const anoDe=r=>(dataRef(r)||'').substring(0,4);
-function rowsFiltradas(){ return anoSel==='todos'?RAW:RAW.filter(r=>anoDe(r)===anoSel); }
+let EMPRESAS=[]; // empresas liberadas para o usuário (grupo_empresas)
+let empSel='todas'; // 'todas' | id da empresa
+function rowsFiltradas(){ return RAW.filter(r=>(empSel==='todas'||String(r.empresa_id)===empSel)&&(anoSel==='todos'||anoDe(r)===anoSel)); }
+function rotuloEmpresa(){ const e=EMPRESAS.find(x=>String(x.id)===empSel); return e?e.nome_curto:'Consolidado'; }
+function montarEmpresas(){
+  const el=document.getElementById('empresas'); if(!el)return;
+  el.hidden=EMPRESAS.length<2;
+  const opcoes=[{id:'todas',nome:'Todas as empresas'},...EMPRESAS.map(e=>({id:String(e.id),nome:e.nome_curto}))];
+  el.textContent='';
+  opcoes.forEach(o=>{const b=document.createElement('button'); b.dataset.e=o.id; b.textContent=o.nome; b.setAttribute('aria-pressed',o.id===empSel); el.appendChild(b);});
+}
 function montarAnos(){
   const set=new Set(['2026','2027']); RAW.forEach(r=>{const a=anoDe(r); if(/^\d{4}$/.test(a))set.add(a);});
   const anos=['todos',...[...set].sort()];
@@ -275,6 +290,18 @@ document.getElementById('anos').addEventListener('click',e=>{
   reagregar(); window.scrollTo({top:0,behavior:'smooth'});
 });
 try{const a=sessionStorage.getItem('dash_ano'); if(a)anoSel=a;}catch(_){}
+document.getElementById('empresas').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  empSel=b.dataset.e; try{sessionStorage.setItem('dash_empresa',empSel);}catch(_){}
+  reagregar(); window.scrollTo({top:0,behavior:'smooth'});
+});
+try{const e=sessionStorage.getItem('dash_empresa'); if(e)empSel=e;}catch(_){}
+async function carregarEmpresas(){
+  const {data,error}=await sb.from('grupo_empresas').select('id,nome_curto').eq('ativo',true).order('ordem');
+  if(error) throw error;
+  EMPRESAS=data||[];
+  if(!EMPRESAS.some(e=>String(e.id)===empSel)) empSel='todas';
+}
 function reagregar(){ if(!RAW.length&&!ULTIMO)return; ULTIMO=agregar(rowsFiltradas()); render(ULTIMO); }
 
 
@@ -355,6 +382,7 @@ function agregar(rows){
 // ====== Render ======
 function render(A){
   const nomeMes=ym=>{const[y,m]=ym.split('-');return MES_NOME[parseInt(m)-1]+'/'+y.substring(2);};
+  montarEmpresas();
   montarAnos();
   const rotAno=anoSel==='todos'?'todos os anos':anoSel;
   // header
@@ -391,7 +419,7 @@ function render(A){
   app.innerHTML=`
   <!-- RESUMO -->
   <section id="resumo">
-    <div class="sec-h">Balanço Geral Consolidado · ${rotAno} · dados ao vivo</div>
+    <div class="sec-h">Balanço Geral ${rotuloEmpresa()} · ${rotAno} · dados ao vivo</div>
     <div class="tiles">
       ${moedasOrd.map(m=>{const M=MOEDA_META[m.m];const p=A.totReais>0?(m.vr/A.totReais*100):0;const tx=m.taxas.length?(m.taxas.reduce((a,b)=>a+b,0)/m.taxas.length):0;return`
       <div class="tile" style="--tc:var(${M.c})">
@@ -669,6 +697,7 @@ async function baixarHTML(){
     const q=x=>c.querySelector(x);
     q('#app').innerHTML='<div class="skel"><span class="spin"></span>Conectando à base e carregando invoices em tempo real…</div>';
     q('#anos').innerHTML='';
+    q('#empresas').innerHTML='';
     ['#hd-total','#hd-count','#periodo'].forEach(i=>{const e=q(i);if(e)e.textContent='—';});
     const t=q('#tip-mensal'); if(t)t.remove();
     const d=q('#dash'); if(d)d.classList.add('app-hidden');
@@ -692,6 +721,7 @@ async function atualizar(){
   const live=document.getElementById('live');
   try{
     const btn=document.getElementById('refresh'); btn.style.opacity='.5';
+    await carregarEmpresas();
     RAW=await carregar();
     ULTIMO=agregar(rowsFiltradas());
     render(ULTIMO);
