@@ -43,7 +43,8 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .tnum{font-variant-numeric:tabular-nums}
 header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:14px 20px 0;box-shadow:0 2px 12px rgba(16,24,40,.12)}
 .hd-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
-.hd-title{font-size:18px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.hd-title{font-size:18px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.hd-emp{font-size:20px;font-weight:800;background:#fbbf24;color:#111827;padding:2px 14px;border-radius:8px;text-transform:uppercase;letter-spacing:.01em}
 .hd-sub{font-size:11.5px;opacity:.72;font-weight:500;margin-top:2px}
 .hd-meta{text-align:right;font-size:11px;opacity:.78;line-height:1.6}
 .hd-meta b{font-size:17px;opacity:1;font-weight:700}
@@ -167,7 +168,7 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
 <header>
   <div class="hd-top">
     <div>
-      <div class="hd-title">🌐 Balanço de Importações — Grupo Top Internacional</div>
+      <div class="hd-title">🌐 Balanço de Importações — <span id="hd-empresa">Grupo Top Internacional</span></div>
       <div class="hd-sub">Controle Cambial · Visão Diretoria · <span id="periodo">carregando…</span></div>
       <div class="filtros">
         <div class="anos" id="empresas" role="group" aria-label="Empresa" hidden></div>
@@ -271,6 +272,13 @@ let EMPRESAS=[]; // empresas liberadas para o usuário (grupo_empresas)
 let empSel='todas'; // 'todas' | id da empresa
 function rowsFiltradas(){ return RAW.filter(r=>(empSel==='todas'||String(r.empresa_id)===empSel)&&(anoSel==='todos'||anoDe(r)===anoSel)); }
 function rotuloEmpresa(){ const e=EMPRESAS.find(x=>String(x.id)===empSel); return e?e.nome_curto:'Consolidado'; }
+// nome da empresa selecionada em destaque no título (o consolidado mostra o grupo)
+function destacarEmpresa(){
+  const el=document.getElementById('hd-empresa'); if(!el)return;
+  const e=EMPRESAS.find(x=>String(x.id)===empSel);
+  el.textContent=e?e.nome_curto:'Grupo Top Internacional';
+  el.classList.toggle('hd-emp',!!e);
+}
 function montarEmpresas(){
   const el=document.getElementById('empresas'); if(!el)return;
   el.hidden=EMPRESAS.length<2;
@@ -383,6 +391,7 @@ function agregar(rows){
 function render(A){
   const nomeMes=ym=>{const[y,m]=ym.split('-');return MES_NOME[parseInt(m)-1]+'/'+y.substring(2);};
   montarEmpresas();
+  destacarEmpresa();
   montarAnos();
   const rotAno=anoSel==='todos'?'todos os anos':anoSel;
   // header
@@ -698,6 +707,7 @@ async function baixarHTML(){
     q('#app').innerHTML='<div class="skel"><span class="spin"></span>Conectando à base e carregando invoices em tempo real…</div>';
     q('#anos').innerHTML='';
     q('#empresas').innerHTML='';
+    q('#hd-empresa').textContent='Grupo Top Internacional'; q('#hd-empresa').classList.remove('hd-emp');
     ['#hd-total','#hd-count','#periodo'].forEach(i=>{const e=q(i);if(e)e.textContent='—';});
     const t=q('#tip-mensal'); if(t)t.remove();
     const d=q('#dash'); if(d)d.classList.add('app-hidden');
