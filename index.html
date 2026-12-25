@@ -272,6 +272,7 @@ input:read-only{background:#f8fafc;cursor:default}
       <div id="empTitulo" style="color:#fff;font-size:24px;font-weight:800;line-height:1.15;letter-spacing:.2px"></div>
       <div id="empSubtitulo" style="color:#bfdbfe;font-size:12px;font-weight:600;margin-top:2px"></div>
       <div style="color:#bfdbfe;font-size:11px;font-weight:400;margin-top:3px;opacity:.9">Câmbio — Controle de Invoices Importação</div>
+      <div id="anoSeletor" role="group" aria-label="Ano" style="display:none;flex-wrap:wrap;gap:4px;margin-top:8px;background:rgba(255,255,255,.1);padding:3px;border-radius:9px"></div>
     </div>
     <div id="empSeletor" style="display:none;background:rgba(255,255,255,.18);border-radius:99px;padding:3px;gap:2px"></div>
     <div style="display:flex;align-items:center;gap:14px">
@@ -1029,6 +1030,7 @@ function renderTabBar() {
 function renderTab(tab) {
   currentTab = tab;
   renderTabBar();
+  renderSeletorAno();
   const el = document.getElementById("mainContent");
   try {
     if      (tab === "Dashboard")       el.innerHTML = renderDashboard();
@@ -1069,6 +1071,7 @@ function limparFiltro(ns) {
   if (ns==="inv")     { filtros.inv._fornecedores=[]; filtros.inv.fornecedores=[]; filtros.inv._busca_forn=""; filtros.inv._busca_pasta=""; filtros.inv._pasta=""; filtros.inv.pasta=""; filtros.inv._statuses=[]; filtros.inv.statuses=[]; filtros.inv.ocultarSemVcto=true; filtros.inv.mesVcto=""; filtros.inv.anoVcto=""; filtros.inv.valorMin=""; filtros.inv.valorMax=""; filtros.inv._valorMin=""; filtros.inv._valorMax=""; filtros.inv._valorMinFmt=""; filtros.inv._valorMaxFmt=""; }
   if (ns==="forn")    { filtros.forn._fornecedores=[]; filtros.forn.fornecedores=[]; filtros.forn._busca_forn=""; relForn=""; }
   if (ns==="cambial") { filtros.cambial._fornecedores=[]; filtros.cambial.fornecedores=[]; filtros.cambial._busca_forn=""; filtros.cambial.ano=""; filtros.cambial._ano=""; filtros.cambial.mes=""; filtros.cambial._mes=""; }
+  aplicarAnoGlobal();
   paginaAtual[ns] = 1;
   renderTab(currentTab);
 }
@@ -1268,32 +1271,41 @@ function selecionarCond(val) {
   const dd = document.getElementById("cond-dd");
   if (dd) dd.style.display = "none";
 }
-// Seletor de ano em formato de pílulas (Todos os anos / 2026 / 2027)
-function renderSeletorAno(anos, anoAtivo, fnSelecionar) {
-  return `
-    <div style="display:inline-flex;flex-wrap:wrap;gap:4px;background:#1e3a5f;border-radius:12px;padding:4px;margin-bottom:12px">
-      ${["", ...anos].map(a => {
-        const sel = anoAtivo === a;
-        return `<button onclick="${fnSelecionar}('${a}')" aria-pressed="${sel}" style="padding:7px 18px;border-radius:9px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:${sel?"#fff":"transparent"};color:${sel?"#1e3a5f":"#cbd5e1"};box-shadow:${sel?"0 2px 6px rgba(0,0,0,.2)":"none"}">${a||"Todos os anos"}</button>`;
-      }).join("")}
-    </div>`;
+// Seletor de ano único no cabeçalho (Todos os anos / 2026 / 2027): vale para todas as abas.
+// Invoices, Dashboard e Fornecedores filtram pelo vencimento; Pagamentos, Câmbio Futuro e Análise Cambial, pela data de pagamento.
+let anoGlobal = ""; // "" = todos os anos
+
+const anoDaInvoice = i => (i.vencimento || i.emissao_fatura || "").substring(0,4);
+function invoicesDoAno() { return anoGlobal ? invoices.filter(i => anoDaInvoice(i) === anoGlobal) : invoices; }
+
+function aplicarAnoGlobal() {
+  filtros.inv.anoVcto = filtros.pgto.ano = filtros.cambial.ano = filtros.cambial._ano = anoGlobal;
 }
-function selecionarAnoInv(ano) {
-  filtros.inv.anoVcto = (filtros.inv.anoVcto === ano) ? "" : ano;
-  if (filtros.inv.anoVcto && filtros.inv.mesVcto && filtros.inv.mesVcto.substring(0,4) !== filtros.inv.anoVcto) filtros.inv.mesVcto = "";
-  paginaAtual.inv = 1;
-  renderTab("Invoices");
+
+function renderSeletorAno() {
+  const el = document.getElementById("anoSeletor");
+  if (!el) return;
+  const anos = [...new Set([...invoices.flatMap(i => [anoDaInvoice(i), (i.dt_pgto || "").substring(0,4)]), anoGlobal]
+    .filter(a => /^\d{4}$/.test(a)))].sort();
+  el.style.display = anos.length ? "inline-flex" : "none";
+  el.innerHTML = ["", ...anos].map(a => {
+    const sel = anoGlobal === a;
+    return `<button onclick="selecionarAno('${a}')" aria-pressed="${sel}" style="border:none;cursor:pointer;padding:5px 13px;border-radius:7px;font-size:12px;font-weight:700;background:${sel?"#fff":"transparent"};color:${sel?"#1e3a5f":"rgba(255,255,255,.8)"}">${a||"Todos os anos"}</button>`;
+  }).join("");
+}
+
+function selecionarAno(ano) {
+  anoGlobal = ano;
+  aplicarAnoGlobal();
+  if (ano && filtros.inv.mesVcto && filtros.inv.mesVcto.substring(0,4) !== ano) filtros.inv.mesVcto = "";
+  filtros.pgto.mes = "";
+  paginaAtual.inv = paginaAtual.pgto = paginaAtual.forn = paginaAtual.cambial = 1;
+  renderTab(currentTab);
 }
 function selecionarMesInv(mes) {
   filtros.inv.mesVcto = (filtros.inv.mesVcto === mes) ? "" : mes;
   paginaAtual.inv = 1;
   renderTab("Invoices");
-}
-function selecionarAnoPgto(ano) {
-  filtros.pgto.ano = (filtros.pgto.ano === ano) ? "" : ano;
-  filtros.pgto.mes = "";
-  paginaAtual.pgto = 1;
-  renderTabPgtoAtual();
 }
 function renderTabPgtoAtual() {
   // Re-renderiza a aba atual se for Pagamentos ou Câmbio Futuro
@@ -1379,10 +1391,8 @@ function aplicarFiltroForn() {
 }
 function aplicarFiltroCambial() {
   filtros.cambial.moeda = document.getElementById("f_cambial_moeda")?.value||"";
-  filtros.cambial.ano   = document.getElementById("f_cambial_ano")?.value||"";
   filtros.cambial.mes   = document.getElementById("f_cambial_mes")?.value||"";
   filtros.cambial._moeda = filtros.cambial.moeda;
-  filtros.cambial._ano   = filtros.cambial.ano;
   filtros.cambial._mes   = filtros.cambial.mes;
   filtros.cambial.fornecedores = [...filtros.cambial._fornecedores];
   paginaAtual.cambial = 1;
@@ -2806,16 +2816,8 @@ async function verLogAuditoria() {
 // ════════════════════════════════════════════════════════
 //  DASHBOARD
 // ════════════════════════════════════════════════════════
-let anoDash = ""; // "" = todos os anos
-function selecionarAnoDash(ano) {
-  anoDash = (anoDash === ano) ? "" : ano;
-  renderTab("Dashboard");
-}
-
 function renderDashboard() {
-  const anoDe  = i => (i.vencimento || i.emissao_fatura || "").substring(0,4);
-  const anos   = [...new Set([...invoices.map(anoDe), anoDash].filter(a => /^\d{4}$/.test(a)))].sort();
-  const lista  = anoDash ? invoices.filter(i => anoDe(i) === anoDash) : invoices;
+  const lista  = invoicesDoAno();
   const totReaisPago   = lista.filter(i=>["Pago Total","Pago Parcial","Pago Câmbio Futuro","Pago Câmbio Futuro Parcial"].includes(i.status_pgto)).reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
   const totReaisAberto = lista.filter(i=>i.status_pgto==="Em Aberto").reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
   const totReais       = lista.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
@@ -2869,8 +2871,6 @@ function renderDashboard() {
   const usuariosAtivos = usuarios.filter(u=>u.ativo).length || 1;
 
   return `
-
-  ${anos.length ? `<div>${renderSeletorAno(anos, anoDash, "selecionarAnoDash")}</div>` : ""}
 
   <!-- KPIs por Moeda -->
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px">
@@ -3081,16 +3081,12 @@ function renderInvoices() {
     </div>`;
   }
 
-  // Seletor de ano
-  const anosInv = [...new Set(mesesSet.map(m => m.substring(0,4)))].sort();
   const anoAtivoInv = filtros.inv.anoVcto;
-  const anosHTML = anosInv.length > 1 ? renderSeletorAno(anosInv, anoAtivoInv, "selecionarAnoInv") : "";
   const mesesVisiveis = anoAtivoInv ? mesesSet.filter(m => m.substring(0,4) === anoAtivoInv) : mesesSet;
 
   // Botões de mês
   const botoesHTML = mesesSet.length > 0 ? `
     <div style="margin-bottom:14px">
-      ${anosHTML}
       <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">📅 VISUALIZAR MÊS EM ABERTO</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         ${mesesVisiveis.map(mes => {
@@ -3622,15 +3618,12 @@ function renderPagamentos(modo) {
 
   // Anos e meses disponíveis nos pagamentos (dt_pgto preenchido)
   const pgtoComDt = invoices.filter(i=>i.dt_pgto&&typeof i.dt_pgto==="string"&&i.dt_pgto.length>=7&&STATUS_BASE.includes(i.status_pgto));
-  const anosDisp  = [...new Set(pgtoComDt.filter(i=>i.dt_pgto).map(i=>(i.dt_pgto||"").substring(0,4)))].sort();
   const anoAtivo  = f.ano;
   const mesAtivo  = f.mes;
 
   // Meses disponíveis para o ano ativo (ou todos se nenhum ano selecionado)
   const pgtoBase  = anoAtivo ? pgtoComDt.filter(i=>i.dt_pgto&&(i.dt_pgto||"").substring(0,4)===anoAtivo) : pgtoComDt;
   const mesesDisp = [...new Set(pgtoBase.filter(i=>i.dt_pgto).map(i=>(i.dt_pgto||"").substring(5,7)))].sort();
-
-  const botoesAnoHTML = anosDisp.length > 0 ? `<div>${renderSeletorAno(anosDisp, anoAtivo, "selecionarAnoPgto")}</div>` : "";
 
   const botoesMesHTML = mesesDisp.length > 0 ? `
     <div style="margin-bottom:14px">
@@ -3684,7 +3677,6 @@ function renderPagamentos(modo) {
 
   return `
   <div style="font-weight:700;font-size:15px;color:#1e3a5f;margin-bottom:12px">${ehCF ? "💱 Controle de Câmbio Futuro (Baixas)" : "💰 Controle de Pagamentos"}</div>
-  ${botoesAnoHTML}
   ${botoesMesHTML}
   ${resumoPgtoHTML}
   <div class="filter-bar">
@@ -4005,12 +3997,14 @@ function renderRelForn() {
   const f = filtros.forn;
   const selForns = f._fornecedores || [];
 
+  const lista = invoicesDoAno();
+
   // Invoices filtradas
   let invsForn = [];
   if (selForns.length > 0) {
-    invsForn = invoices.filter(i => selForns.includes(i.fornecedor));
+    invsForn = lista.filter(i => selForns.includes(i.fornecedor));
   } else if (relForn) {
-    invsForn = invoices.filter(i => i.fornecedor === relForn);
+    invsForn = lista.filter(i => i.fornecedor === relForn);
   }
   if (f.dtIni) invsForn = invsForn.filter(i => i.vencimento >= f.dtIni);
   if (f.dtFim) invsForn = invsForn.filter(i => i.vencimento <= f.dtFim);
@@ -4024,7 +4018,7 @@ function renderRelForn() {
 
   // Ranking rows
   const rankingRows = todosForns.map(fn => {
-    const invs  = invoices.filter(i => i.fornecedor === fn);
+    const invs  = lista.filter(i => i.fornecedor === fn);
     const totR2 = invs.reduce((s,i) => s+(parseFloat(i.reais)||0), 0);
     const pm    = {};
     invs.forEach(i => { if(i.moeda) pm[i.moeda] = (pm[i.moeda]||0) + parseCurrency(i.valor_moeda); });
@@ -4139,8 +4133,6 @@ function renderAnaliseCambial() {
   dados = dados.sort((a,b)=>{ const va=a.dt_pgto||"9999-12-31",vb=b.dt_pgto||"9999-12-31"; return va<vb?-1:va>vb?1:0; });
   const pgCambial = paginar(dados, "cambial");
 
-  const anosDisponiveis = [...new Set(invoices.filter(i=>i.dt_pgto).map(i=>(i.dt_pgto||"").substring(0,4)))].sort().reverse();
-
   const totMoeda={}, totReaisMoeda={}, taxaMedia={};
   MOEDAS.forEach(m=>{
     const arr = dados.filter(i=>i.moeda===m);
@@ -4161,13 +4153,6 @@ function renderAnaliseCambial() {
       <select id="f_cambial_moeda" onchange="filtros.cambial._moeda=this.value">
         <option value=""${!f.moeda?" selected":""}>Todas</option>
         ${MOEDAS.map(m=>`<option value="${m}"${f.moeda===m?" selected":""}>${m}</option>`).join("")}
-      </select>
-    </div>
-    <div>
-      <label class="form-label">Ano</label>
-      <select id="f_cambial_ano" onchange="filtros.cambial._ano=this.value">
-        <option value=""${!f.ano?" selected":""}>Todos</option>
-        ${anosDisponiveis.map(a=>`<option value="${a}"${f.ano===a?" selected":""}>${a}</option>`).join("")}
       </select>
     </div>
     <div>
@@ -4229,7 +4214,7 @@ function renderAnaliseCambial() {
 function exportPDFMultiForn() {
   const selForns = filtros.forn._fornecedores;
   const f = filtros.forn;
-  let invs = invoices.filter(i=>selForns.includes(i.fornecedor));
+  let invs = invoicesDoAno().filter(i=>selForns.includes(i.fornecedor));
   if (f.dtIni) invs = invs.filter(i=>i.emissao_fatura>=f.dtIni);
   if (f.dtFim) invs = invs.filter(i=>i.emissao_fatura<=f.dtFim);
   const totR = invs.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
@@ -4302,7 +4287,7 @@ function exportPDFMultiForn() {
 function exportCSVMultiForn() {
   const selForns = filtros.forn._fornecedores;
   const f = filtros.forn;
-  let invs = invoices.filter(i=>selForns.includes(i.fornecedor));
+  let invs = invoicesDoAno().filter(i=>selForns.includes(i.fornecedor));
   if (f.dtIni) invs = invs.filter(i=>i.emissao_fatura>=f.dtIni);
   if (f.dtFim) invs = invs.filter(i=>i.emissao_fatura<=f.dtFim);
   const headers=["Fornecedor","Nº Invoice","Pasta","Cidade","Emissão","Vencimento","Data Pgto","Moeda","Valor Moeda","Taxa Câmbio","Valor R$","Cond. Pgto","Status Pgto","Status Câmbio","Banco","AWB/BL","Observações"];
@@ -4585,11 +4570,11 @@ function exportCSVPgto(){
   showToast("CSV Pagamentos exportado!");
 }
 function exportCSVRanking(){
-  const forn=[...new Set(invoices.map(i=>i.fornecedor).filter(Boolean))].sort();
-  const totGeralR=invoices.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
+  const forn=[...new Set(invoicesDoAno().map(i=>i.fornecedor).filter(Boolean))].sort();
+  const totGeralR=invoicesDoAno().reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
   const headers=["Fornecedor","Moedas","Qtd Total","Em Aberto","Pago Parcial","Pago Total","Total R$","Em Aberto R$","Pago R$","Participação (%)"];
   const dataRows=forn.map(fn=>{
-    const invs=invoices.filter(i=>i.fornecedor===fn);
+    const invs=invoicesDoAno().filter(i=>i.fornecedor===fn);
     const totR=invs.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
     const aberto=invs.filter(i=>i.status_pgto==="Em Aberto").reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
     const pago=invs.filter(i=>i.status_pgto==="Pago Total").reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
@@ -4601,7 +4586,7 @@ function exportCSVRanking(){
 }
 function exportCSVForn(forn){
   const f=filtros.forn;
-  let invs=invoices.filter(i=>i.fornecedor===forn);
+  let invs=invoicesDoAno().filter(i=>i.fornecedor===forn);
   if(f.dtIni)invs=invs.filter(i=>i.emissao_fatura>=f.dtIni);
   if(f.dtFim)invs=invs.filter(i=>i.emissao_fatura<=f.dtFim);
   const headers=["Fornecedor","Nº Invoice","Pasta","Cidade","Emissão","Vencimento","Data Pgto","Moeda","Valor Moeda","Taxa Câmbio","Valor R$","Cond. Pgto","Status Pgto","Status Câmbio","Banco","AWB/BL","Observações"];
@@ -4786,7 +4771,7 @@ function exportPDFPgto(){
 
 function exportPDFForn(forn){
   const f=filtros.forn;
-  let invs=invoices.filter(i=>i.fornecedor===forn);
+  let invs=invoicesDoAno().filter(i=>i.fornecedor===forn);
   if(f.dtIni)invs=invs.filter(i=>i.emissao_fatura>=f.dtIni);
   if(f.dtFim)invs=invs.filter(i=>i.emissao_fatura<=f.dtFim);
   const totR=invs.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
@@ -4803,9 +4788,9 @@ function exportPDFForn(forn){
 }
 
 function exportPDFRanking(){
-  const forn=[...new Set(invoices.map(i=>i.fornecedor).filter(Boolean))].sort();
+  const forn=[...new Set(invoicesDoAno().map(i=>i.fornecedor).filter(Boolean))].sort();
   const rows=forn.map((fn,idx)=>{
-    const invs=invoices.filter(i=>i.fornecedor===fn);
+    const invs=invoicesDoAno().filter(i=>i.fornecedor===fn);
     const totR=invs.reduce((s,i)=>s+(parseFloat(i.reais)||0),0);
     const pm={};invs.forEach(i=>{if(i.moeda)pm[i.moeda]=(pm[i.moeda]||0)+parseCurrency(i.valor_moeda);});
     const mStr=Object.entries(pm).map(([m,v])=>`${SIMBOLO[m]} ${Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2})}`).join(" | ");
@@ -4815,8 +4800,8 @@ function exportPDFRanking(){
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ranking Fornecedores</title><style>${pdfStyles()}</style></head><body>
   <div class="hdr"><div><h1>📋 Relatório Fornecedores</h1><p>Gerado em ${new Date().toLocaleDateString("pt-BR")}</p></div><div><b>${forn.length}</b> fornecedores</div></div>
   <table><thead><tr><th>Fornecedor</th><th>Moeda</th><th>Valor Moeda</th><th style="text-align:center">Em Aberto</th><th style="text-align:center">Pago Total</th><th>Total R$</th></tr></thead><tbody>${rows}</tbody></table>
-  ${pdfResumMoedas(invoices,"Resumo Geral por Moeda — Ranking")}
-  <div class="tot"><b>Total Geral R$:</b> <span style="color:#16a34a">${fmtBRL(invoices.reduce((s,i)=>s+(parseFloat(i.reais)||0),0))}</span></div>
+  ${pdfResumMoedas(invoicesDoAno(),"Resumo Geral por Moeda — Ranking")}
+  <div class="tot"><b>Total Geral R$:</b> <span style="color:#16a34a">${fmtBRL(invoicesDoAno().reduce((s,i)=>s+(parseFloat(i.reais)||0),0))}</span></div>
   <div class="footer"><span>Sistema Controle de Invoices — Importação</span><span>Gerado em ${new Date().toLocaleDateString("pt-BR")} ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span></div>
   <script>window.print()<\/script></body></html>`);
   w.document.close();
