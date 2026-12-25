@@ -976,6 +976,53 @@ function mostrarLoading(msg) {
 function esconderLoading() { document.getElementById("loadingOverlay").style.display = "none"; }
 function mostrarLogin()    { document.getElementById("loginScreen").style.display = "flex"; }
 
+// ════════════════════════════════════════════════════════
+//  VALIDAÇÃO DE DATAS — recusa ano digitado errado (ex.: 0026 em vez de 2026)
+// ════════════════════════════════════════════════════════
+const ANO_MIN = 2000, ANO_MAX = 2100;
+const MSG_DATA_INVALIDA = `Data inválida. Digite uma data correta, com o ano em 4 dígitos (entre ${ANO_MIN} e ${ANO_MAX}).`;
+
+function dataValida(v) {
+  if (!v) return true; // campo vazio é tratado pelas regras de obrigatoriedade
+  const m = /^(\d{4})-\d{2}-\d{2}$/.exec(v);
+  return !!m && +m[1] >= ANO_MIN && +m[1] <= ANO_MAX;
+}
+
+// Mostra ou remove o aviso abaixo do campo. Retorna false se a data for inválida.
+function marcarData(el) {
+  const ok = !el.validity.badInput && dataValida(el.value); // badInput: data incompleta ou inexistente
+  let aviso = el.nextElementSibling;
+  if (!aviso || !aviso.classList.contains("aviso-data")) aviso = null;
+  el.style.outline = ok ? "" : "2px solid #dc2626";
+  if (ok) { aviso?.remove(); return true; }
+  if (!aviso) {
+    aviso = document.createElement("div");
+    aviso.className = "aviso-data";
+    aviso.setAttribute("role", "alert");
+    aviso.style.cssText = "color:#dc2626;font-size:11px;font-weight:700;margin-top:4px;max-width:220px";
+    aviso.textContent = "⚠️ " + MSG_DATA_INVALIDA;
+    el.after(aviso);
+  }
+  return false;
+}
+
+// Chamada antes de gravar: se houver data inválida no formulário, avisa e impede o lançamento.
+function datasOk(campos) {
+  const invalidos = [...campos].filter(el => el && !marcarData(el));
+  if (!invalidos.length) return true;
+  showToast(MSG_DATA_INVALIDA, "err");
+  invalidos[0].focus();
+  return false;
+}
+const datasDe = id => document.querySelectorAll(`#${id} input[type="date"]`);
+
+// Avisa assim que o usuário sai do campo (durante a digitação o ano ainda está incompleto)
+document.addEventListener("focusout", e => { if (e.target.matches?.('input[type="date"]')) marcarData(e.target); });
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.matches?.('input[type="date"]') && el.nextElementSibling?.classList.contains("aviso-data") && dataValida(el.value) && !el.validity.badInput) marcarData(el);
+});
+
 function showToast(msg, tipo="ok") {
   const t = document.getElementById("toast");
   t.textContent = msg;
@@ -2210,6 +2257,7 @@ function handleParcelCurrency(el, idx) {
 }
 
 async function salvarParcelado() {
+  if (!datasOk(datasDe("modalInvoice"))) return;
   const n = parseInt(formState.n_parcelas)||1;
   if (n <= 1) { await salvarInvoice(); return; }
   if (!formState.fornecedor || !formState.n_fatura) { showToast("Fornecedor e Nº Invoice são obrigatórios","err"); return; }
@@ -2379,6 +2427,7 @@ function handleCurrencyInput(el, key) {
 }
 
 async function salvarInvoice() {
+  if (!datasOk(datasDe("modalInvoice"))) return;
   if (!formState.fornecedor || !formState.n_fatura) { showToast("Fornecedor e Nº Invoice são obrigatórios","err"); return; }
   if (!formState.emissao_fatura) { showToast("Data de Emissão é obrigatória","err"); renderFormFields(); return; }
   if (!formState.vencimento) { showToast("Vencimento é obrigatório","err"); renderFormFields(); return; }
@@ -2484,6 +2533,7 @@ function calcPgtoTaxa(el) {
 async function salvarPagamento() {
   const inv    = invoices.find(i => i.id === pgtoTarget);
   if (!inv) return;
+  if (!datasOk(datasDe("modalPgto"))) return;
   registrarAuditoria('REGISTRAR_PAGAMENTO',{n_fatura:inv.n_fatura,fornecedor:inv.fornecedor});
   const taxaStr = document.getElementById("p_taxa").value;
   const taxa    = parseFloat(taxaStr.replace(/\./g,"").replace(",",".")) || 0;
@@ -3367,6 +3417,7 @@ function recalcInline(sid) {
 
 // Salva a linha editada inline
 async function salvarLinhaInline(sid) {
+  if (!datasOk([document.getElementById(`ie_emissao_${sid}`), document.getElementById(`ie_vencimento_${sid}`)])) return;
   const get = id => document.getElementById(id)?.value?.trim()||null;
   const taxa    = parseFloat((get(`ie_taxa_${sid}`)||"").replace(/\./g,"").replace(",",".")) || null;
   const vm      = parseCurrency(get(`ie_valor_moeda_${sid}`)) || null;
