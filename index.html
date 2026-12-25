@@ -3310,7 +3310,7 @@ function renderInvoiceRow(i) {
     <td style="width:36px;padding:0 8px;text-align:center" onclick="event.stopPropagation()"><input type="checkbox" id="cb-inv-${sid}" class="cb-inv-row" data-id="${sid}" ${invSelIds.has(sid)?"checked":""} onchange="toggleInvSel('${sid}')" style="width:15px;height:15px;accent-color:#2563eb;cursor:pointer"></td>
     <td ${cellAttr} style="position:relative">${hint}${i.pasta||"—"}</td>
     <td ${cellAttr} style="position:relative">${hint}${i.cidade||"—"}</td>
-    <td ${cellAttr} style="position:relative">${hint}<b>${i.fornecedor||""}</b></td>
+    <td ${cellAttr} style="position:relative;max-width:260px;overflow:hidden;text-overflow:ellipsis;word-break:break-word" title="${esc(i.fornecedor||"")}">${hint}<b>${esc(String(i.fornecedor||"").replace(/[.\u2026_\-\s]{4,}/g," ").trim())}</b></td>
     <td ${cellAttr} style="position:relative">${hint}${i.n_fatura||""}</td>
     <td ${cellAttr} style="position:relative">${hint}${fmtD(i.emissao_fatura)}</td>
     <td ${cellAttr} style="position:relative">${hint}${a==="vencido"?'<span style="color:#dc2626">⛔</span> ':a==="urgente"?'<span style="color:#d97706">🚨</span> ':a==="alerta"?'<span>⚠️</span> ':""}${fmtD(i.vencimento)}</td>
