@@ -42,7 +42,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1
 h1,h2,h3{text-wrap:balance;margin:0}
 .tnum{font-variant-numeric:tabular-nums}
 header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:14px 20px 0;box-shadow:0 2px 12px rgba(16,24,40,.12)}
-.hd-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+.hd-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;max-width:1320px;margin:0 auto}
 .hd-title{font-size:18px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .hd-emp{font-size:20px;font-weight:800;background:#fbbf24;color:#111827;padding:2px 14px;border-radius:8px;text-transform:uppercase;letter-spacing:.01em}
 .hd-sub{font-size:11.5px;opacity:.72;font-weight:500;margin-top:2px}
@@ -53,8 +53,11 @@ header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;paddi
 .live.err{background:rgba(248,113,113,.18);color:#fca5a5;border-color:rgba(248,113,113,.3)}
 .live.err .dot{background:#f87171;animation:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.hd-l{flex:1 1 260px;min-width:0}
+.hd-r{display:flex;gap:12px;align-items:flex-start;flex:0 1 auto}
 .btns{display:flex;gap:7px}
-.filtros{display:flex;flex-wrap:wrap;gap:0 10px}
+.filtros{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.filtros .anos{margin-top:0}
 .anos[hidden]{display:none}
 .anos{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:9px;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
 .anos button{appearance:none;border:none;background:none;color:rgba(255,255,255,.75);font-family:inherit;font-size:12px;font-weight:700;padding:5px 13px;border-radius:7px;cursor:pointer}
@@ -65,7 +68,7 @@ header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;paddi
 tbody tr.subtot td{background:color-mix(in srgb,var(--brand-2) 12%,var(--surface))!important;font-weight:800;border-top:1px solid var(--line)}
 .hbtn{appearance:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600}
 .hbtn:hover{background:rgba(255,255,255,.22)}
-nav{display:flex;gap:2px;max-width:1180px;margin:11px auto 0;overflow-x:auto;scrollbar-width:none}
+nav{display:flex;gap:2px;max-width:1320px;margin:11px auto 0;overflow-x:auto;scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
 nav button{appearance:none;background:none;border:none;color:rgba(255,255,255,.7);font-family:inherit;font-size:12.5px;font-weight:600;padding:9px 13px;cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap}
 nav button:hover{color:#fff}
@@ -167,20 +170,20 @@ tbody tr:nth-child(even) td{background:var(--surface-2)}
 <div id="dash" class="app-hidden">
 <header>
   <div class="hd-top">
-    <div>
+    <div class="hd-l">
       <div class="hd-title">🌐 Balanço de Importações — <span id="hd-empresa">Grupo Top Internacional</span></div>
       <div class="hd-sub">Controle Cambial · Visão Diretoria · <span id="periodo">carregando…</span></div>
-      <div class="filtros">
-        <div class="anos" id="empresas" role="group" aria-label="Empresa" hidden></div>
-        <div class="anos" id="anos" role="group" aria-label="Ano"></div>
-      </div>
     </div>
-    <div style="display:flex;gap:12px;align-items:flex-start">
+    <div class="hd-r">
       <div class="hd-meta"><b class="tnum" id="hd-total">—</b><br><span id="hd-count">—</span><br><span class="live" id="live"><span class="dot"></span>AO VIVO</span></div>
       <div class="btns">
         <button class="hbtn" id="refresh" title="Atualizar agora">↻</button>
         <button class="hbtn" id="theme" title="Tema">◐</button>
         <button class="hbtn" id="sair" title="Sair">⏻ Sair</button>
+      </div>
+      <div class="filtros">
+        <div class="anos" id="empresas" role="group" aria-label="Empresa" hidden></div>
+        <div class="anos" id="anos" role="group" aria-label="Ano"></div>
       </div>
     </div>
   </div>
